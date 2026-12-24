@@ -1,0 +1,1359 @@
+/* ==========================================================
+   《月子生活迷思大破解：飲食進補篇》
+   類 Kahoot! 高對比、大字體、色塊化響應式設計
+   ========================================================== */
+
+:root {
+  --kahoot-purple: #46178f;
+  --kahoot-purple-dark: #2d0d61;
+  --kahoot-red: #e21b3c;
+  --kahoot-red-shadow: #a51029;
+  --kahoot-blue: #1368ce;
+  --kahoot-blue-shadow: #0d4b96;
+  --kahoot-yellow: #d89e00;
+  --kahoot-yellow-shadow: #a37600;
+  --kahoot-green: #26890c;
+  --kahoot-green-shadow: #195f06;
+
+  --text-dark: #1f2328;
+  --text-muted: #59636e;
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --card-shadow: 0 20px 50px rgba(25, 10, 58, 0.28);
+  --radius-lg: 24px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  min-height: 100%;
+  font-family: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--text-dark);
+  overflow-x: hidden;
+  background: #2f1266;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==========================================================
+   背景動態光暈與幾何紋理（參考 Kahoot! 風格）
+   ========================================================== */
+.bg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(135deg, #3c147a 0%, #5b21b6 40%, #0f766e 85%, #b45309 100%);
+  overflow: hidden;
+}
+
+.bg-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.bg-glow-1 {
+  width: 55vw;
+  height: 55vw;
+  top: -15vw;
+  left: -10vw;
+  background: #ff7a59;
+  animation: floatGlow 12s ease-in-out infinite alternate;
+}
+
+.bg-glow-2 {
+  width: 50vw;
+  height: 50vw;
+  bottom: -15vw;
+  right: -10vw;
+  background: #38bdf8;
+  animation: floatGlow 14s ease-in-out infinite alternate-reverse;
+}
+
+.bg-pattern {
+  position: absolute;
+  inset: 0;
+  opacity: 0.08;
+  background-image:
+    radial-gradient(circle at 25% 25%, #ffffff 2px, transparent 2px),
+    radial-gradient(circle at 75% 75%, #ffffff 2px, transparent 2px);
+  background-size: 44px 44px;
+}
+
+@keyframes floatGlow {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(4vw, 3vh) scale(1.1); }
+}
+
+/* ==========================================================
+   四個角落專屬品牌識別圖（置於白色卡片範圍內四角，RWD 等比例縮小）
+   ========================================================== */
+.game-frame {
+  position: relative;
+  width: 100%;
+  max-width: 840px;
+}
+
+.corner-brands {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.corner-item {
+  position: absolute;
+  pointer-events: auto;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.corner-item img {
+  display: block;
+  object-fit: contain;
+  user-select: none;
+}
+
+/* 左上角：臺南市到宅坐月子 Logo */
+.corner-tl {
+  top: 14px;
+  left: 16px;
+}
+.corner-tl img {
+  height: 38px;
+  width: auto;
+}
+
+/* 右上角：男性月嫂／照護人員吉祥物 */
+.corner-tr {
+  top: 12px;
+  right: 16px;
+}
+.corner-tr img {
+  height: 74px;
+  width: auto;
+  border-radius: 10px;
+}
+
+/* 左下角：女性月嫂抱嬰兒吉祥物 */
+.corner-bl {
+  bottom: 12px;
+  left: 16px;
+}
+.corner-bl img {
+  height: 74px;
+  width: auto;
+  border-radius: 10px;
+}
+
+/* 右下角：公益彩券與財政部關心您 Logo */
+.corner-br {
+  bottom: 14px;
+  right: 16px;
+}
+.corner-br img {
+  height: 44px;
+  width: auto;
+}
+
+/* ==========================================================
+   頂部控制列（進度條 + 音效開關）
+   ========================================================== */
+.top-hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.hud-left,
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.hud-left {
+  margin-left: 0;
+}
+
+.hud-badge {
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.hud-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 340px;
+  margin: 0 16px;
+}
+
+.progress-seg {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  transition: background 0.3s ease, transform 0.3s ease;
+}
+
+.progress-seg.active {
+  background: #fde047;
+  transform: scaleY(1.25);
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.7);
+}
+
+.progress-seg.done {
+  background: #4ade80;
+}
+
+.sound-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+
+.sound-toggle-btn:hover {
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.sound-toggle-btn:active {
+  transform: scale(0.95);
+}
+
+.sound-toggle-btn.muted {
+  background: rgba(100, 116, 139, 0.75);
+  opacity: 0.9;
+}
+
+/* ==========================================================
+   主舞台與玻璃擬態卡片
+   ========================================================== */
+.main-stage {
+  position: relative;
+  z-index: 20;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 20px 28px;
+}
+
+.screen {
+  display: none;
+  width: 100%;
+  animation: fadeSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.screen.active {
+  display: block;
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 2px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
+  padding: 84px 30px 84px;
+}
+
+/* ==========================================================
+   共用按鈕樣式
+   ========================================================== */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(180deg, #7c3aed 0%, #5b21b6 100%);
+  color: #fff;
+  border: none;
+  border-bottom: 4px solid #3b0764;
+  border-radius: var(--radius-sm);
+  padding: 14px 28px;
+  font-family: inherit;
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.btn-primary:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #e2e8f0;
+  color: #1e293b;
+  border: none;
+  border-bottom: 4px solid #94a3b8;
+  border-radius: var(--radius-sm);
+  padding: 13px 22px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-secondary:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.btn-outline {
+  background: #fff;
+  color: var(--kahoot-purple);
+  border: 2px solid var(--kahoot-purple);
+  border-radius: var(--radius-sm);
+  padding: 9px 18px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ==========================================================
+   1. 大廳畫面
+   ========================================================== */
+.lobby-card {
+  text-align: center;
+}
+
+.pill-tag {
+  display: inline-block;
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 800;
+  padding: 6px 16px;
+  border-radius: 999px;
+  margin-bottom: 14px;
+  letter-spacing: 0.5px;
+}
+
+.game-title {
+  font-size: clamp(1.75rem, 4vw, 2.55rem);
+  font-weight: 900;
+  color: #2d0d61;
+  line-height: 1.25;
+  margin-bottom: 12px;
+}
+
+.game-subtitle {
+  display: block;
+  font-size: clamp(1.2rem, 2.6vw, 1.55rem);
+  color: #d97706;
+  margin-top: 4px;
+}
+
+.lobby-desc {
+  font-size: 1.02rem;
+  color: var(--text-muted);
+  line-height: 1.65;
+  margin-bottom: 22px;
+}
+
+.mode-selector {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: #ffffff;
+  border: 3px solid #cbd5e1;
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.mode-btn:hover {
+  border-color: #8b5cf6;
+  transform: translateY(-2px);
+}
+
+.mode-btn.selected {
+  border-color: #6d28d9;
+  background: #f5f3ff;
+  box-shadow: 0 8px 20px rgba(109, 40, 217, 0.18);
+}
+
+.mode-emoji {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.mode-info strong {
+  display: block;
+  font-size: 1.08rem;
+  color: #1e1b4b;
+  margin-bottom: 3px;
+}
+
+.mode-info small {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.rules-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 18px;
+  background: rgba(91, 33, 182, 0.08);
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #4c1d95;
+  margin-bottom: 22px;
+}
+
+.btn-start {
+  width: 100%;
+  max-width: 340px;
+  font-size: 1.25rem;
+  padding: 16px 32px;
+  background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+  border-bottom-color: #14532d;
+}
+
+/* ==========================================================
+   2. 多人設定畫面
+   ========================================================== */
+.setup-card {
+  text-align: center;
+}
+
+.section-title {
+  font-size: 1.55rem;
+  font-weight: 900;
+  color: #2d0d61;
+  margin-bottom: 8px;
+}
+
+.section-sub {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  margin-bottom: 18px;
+}
+
+.player-count-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.count-btn {
+  padding: 10px 24px;
+  border-radius: 999px;
+  border: 2px solid #cbd5e1;
+  background: #fff;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #334155;
+  cursor: pointer;
+}
+
+.count-btn.selected {
+  background: var(--kahoot-purple);
+  color: #fff;
+  border-color: var(--kahoot-purple);
+}
+
+.player-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.player-input-item {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: #fff;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 2px solid #e2e8f0;
+}
+
+.player-input-item label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #6d28d9;
+  margin-bottom: 4px;
+}
+
+.player-input-item input {
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.setup-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* ==========================================================
+   3. 盲選交接畫面
+   ========================================================== */
+.handoff-card {
+  text-align: center;
+  padding: 38px 28px;
+}
+
+.handoff-q-badge {
+  display: inline-block;
+  background: #ede9fe;
+  color: #5b21b6;
+  font-weight: 800;
+  padding: 6px 16px;
+  border-radius: 999px;
+  margin-bottom: 16px;
+}
+
+.handoff-avatar {
+  font-size: 3.6rem;
+  margin-bottom: 10px;
+}
+
+.handoff-title {
+  font-size: 1.7rem;
+  font-weight: 900;
+  color: #1e1b4b;
+  margin-bottom: 10px;
+}
+
+.highlight-name {
+  color: #e21b3c;
+  background: #fef2f2;
+  padding: 2px 12px;
+  border-radius: 10px;
+}
+
+.handoff-desc {
+  color: var(--text-muted);
+  margin-bottom: 24px;
+  font-size: 1rem;
+}
+
+.btn-ready {
+  font-size: 1.18rem;
+  padding: 15px 34px;
+}
+
+/* ==========================================================
+   4. 問答主畫面（對齊圖 5 Kahoot! 版面）
+   ========================================================== */
+.question-card {
+  padding: 84px 24px 84px;
+}
+
+.q-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.q-meta-left,
+.q-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.q-number {
+  background: #2d0d61;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.88rem;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.q-player-tag {
+  background: #fef3c7;
+  color: #b45309;
+  font-weight: 800;
+  font-size: 0.88rem;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #f59e0b;
+}
+
+.q-double-badge {
+  background: linear-gradient(90deg, #ef4444, #f59e0b);
+  color: #fff;
+  font-weight: 900;
+  font-size: 0.88rem;
+  padding: 5px 12px;
+  border-radius: 999px;
+  animation: pulseDouble 1.2s infinite alternate;
+}
+
+@keyframes pulseDouble {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+
+.q-score-pill {
+  background: #ffffff;
+  color: #1e293b;
+  font-weight: 800;
+  font-size: 0.88rem;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+}
+
+.q-streak-pill {
+  background: #fff7ed;
+  color: #ea580c;
+  font-weight: 800;
+  font-size: 0.88rem;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #fb923c;
+}
+
+/* 倒數計時條與數字 */
+.timer-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.timer-bar-bg {
+  flex: 1;
+  height: 12px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.timer-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #22c55e, #8b5cf6);
+  border-radius: 999px;
+  transition: width 0.1s linear, background 0.25s ease;
+}
+
+.timer-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #46178f;
+  color: #fff;
+  font-weight: 900;
+  font-size: 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(70, 23, 143, 0.3);
+}
+
+.timer-wrap.urgent .timer-bar-fill {
+  background: linear-gradient(90deg, #ef4444, #f97316);
+}
+
+.timer-wrap.urgent .timer-circle {
+  background: #dc2626;
+  animation: urgentBeat 0.55s infinite alternate;
+}
+
+@keyframes urgentBeat {
+  from { transform: scale(1); }
+  to { transform: scale(1.12); }
+}
+
+/* 中央情境插圖 */
+.q-illustration-box {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto 12px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+  aspect-ratio: 16 / 9;
+}
+
+.q-illustration-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 白色題目文字框 */
+.q-text-box {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  text-align: center;
+}
+
+.q-text {
+  font-size: clamp(1.12rem, 2.5vw, 1.42rem);
+  font-weight: 900;
+  color: #1e293b;
+  line-height: 1.4;
+}
+
+/* 四色 Kahoot 按鈕 */
+.options-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.opt-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: #ffffff;
+  border: none;
+  border-radius: 14px;
+  padding: 14px 16px;
+  min-height: 76px;
+  font-family: inherit;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.15s ease, opacity 0.25s ease;
+}
+
+.opt-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.opt-btn:active:not(:disabled) {
+  transform: translateY(3px);
+}
+
+.opt-red {
+  background: var(--kahoot-red);
+  border-bottom: 5px solid var(--kahoot-red-shadow);
+}
+.opt-blue {
+  background: var(--kahoot-blue);
+  border-bottom: 5px solid var(--kahoot-blue-shadow);
+}
+.opt-yellow {
+  background: var(--kahoot-yellow);
+  border-bottom: 5px solid var(--kahoot-yellow-shadow);
+}
+.opt-green {
+  background: var(--kahoot-green);
+  border-bottom: 5px solid var(--kahoot-green-shadow);
+}
+
+.opt-shape {
+  font-size: 1.35rem;
+  flex-shrink: 0;
+  width: 28px;
+  text-align: center;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.opt-label {
+  flex: 1;
+}
+
+.opt-mark {
+  font-size: 1.25rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+/* 揭曉狀態 */
+.opt-btn.dimmed {
+  opacity: 0.42;
+}
+
+.opt-btn.correct-reveal {
+  opacity: 1 !important;
+  box-shadow: 0 0 0 4px #ffffff, 0 0 20px rgba(74, 222, 128, 0.85);
+}
+
+.opt-btn.wrong-picked {
+  opacity: 0.88 !important;
+  box-shadow: 0 0 0 3px #fecaca;
+}
+
+/* 單人回饋列 */
+.round-feedback {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 12px 16px;
+  border: 2px solid #e2e8f0;
+}
+
+.feedback-status {
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.feedback-status.is-correct {
+  color: #15803d;
+}
+
+.feedback-status.is-wrong {
+  color: #b91c1c;
+}
+
+.btn-next {
+  padding: 11px 22px;
+  font-size: 1rem;
+}
+
+/* ==========================================================
+   5. 多人每題家庭排行榜
+   ========================================================== */
+.leaderboard-card {
+  text-align: center;
+}
+
+.lb-answer-reveal {
+  background: #ecfdf5;
+  border: 2px solid #34d399;
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.lb-tag {
+  display: inline-block;
+  background: #10b981;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+.lb-correct-text {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #064e3b;
+  line-height: 1.5;
+}
+
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0 22px;
+}
+
+.lb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  border-radius: 14px;
+  padding: 12px 16px;
+  border: 2px solid #e2e8f0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+}
+
+.lb-row.top-1 {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.lb-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+
+.lb-rank-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ede9fe;
+  color: #5b21b6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.lb-right {
+  text-align: right;
+}
+
+.lb-total {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #2d0d61;
+}
+
+.lb-delta {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.lb-delta.plus { color: #16a34a; }
+.lb-delta.zero { color: #94a3b8; }
+
+/* ==========================================================
+   6. 結算、階級與錯題解析報告
+   ========================================================== */
+.result-card {
+  max-height: none;
+}
+
+.result-hero {
+  text-align: center;
+  padding-bottom: 18px;
+  border-bottom: 2px dashed #cbd5e1;
+  margin-bottom: 18px;
+}
+
+.rank-emoji {
+  font-size: 3.4rem;
+  line-height: 1.1;
+  margin-bottom: 6px;
+}
+
+.rank-title {
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: #2d0d61;
+  margin-bottom: 8px;
+}
+
+.score-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.final-score-num {
+  font-size: 2.4rem;
+  font-weight: 900;
+  color: #7c3aed;
+}
+
+.final-score-unit {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #475569;
+}
+
+.final-percent-pill {
+  background: #ede9fe;
+  color: #5b21b6;
+  font-weight: 800;
+  font-size: 0.92rem;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-left: 6px;
+}
+
+.rank-comment {
+  color: var(--text-muted);
+  font-size: 0.98rem;
+}
+
+.multi-final-board {
+  background: #f8fafc;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border: 2px solid #e2e8f0;
+}
+
+.multi-final-board h3 {
+  font-size: 1.05rem;
+  margin-bottom: 10px;
+  color: #1e1b4b;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.btn-fb-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #1877f2;
+  color: #fff;
+  border: none;
+  border-bottom: 4px solid #0e52ad;
+  border-radius: var(--radius-sm);
+  padding: 13px 22px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn-fb-share:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.copy-toast {
+  text-align: center;
+  background: #dcfce7;
+  color: #166534;
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 8px 14px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+
+/* 錯題解析報告 */
+.review-section {
+  margin-top: 12px;
+}
+
+.review-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.review-header h3 {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #2d0d61;
+}
+
+.review-player-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.review-tab-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.review-tab-btn.active {
+  background: var(--kahoot-purple);
+  color: #fff;
+  border-color: var(--kahoot-purple);
+}
+
+.all-correct-banner {
+  background: #ecfdf5;
+  border: 2px solid #34d399;
+  border-radius: 16px;
+  padding: 16px;
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.all-correct-msg {
+  color: #065f46;
+  font-size: 1.05rem;
+  margin-bottom: 10px;
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.review-item {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 14px 16px;
+  border-left: 6px solid #10b981;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.review-item.is-wrong {
+  border-left-color: #ef4444;
+  background: #fffafa;
+}
+
+.review-q-title {
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: #1e293b;
+  margin-bottom: 8px;
+}
+
+.review-badge {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+  margin-right: 6px;
+}
+
+.review-badge.wrong {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.review-badge.correct {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.review-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+
+.myth-choice {
+  color: #b91c1c;
+  background: #fef2f2;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.truth-choice {
+  color: #065f46;
+  background: #ecfdf5;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.review-explain {
+  font-size: 0.9rem;
+  color: #475569;
+  line-height: 1.55;
+  background: #f8fafc;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+/* ==========================================================
+   響應式設計（手機直式螢幕：縮小四角 Logo，確保中央完全不遮擋）
+   ========================================================== */
+@media (max-width: 960px) {
+  .main-stage {
+    padding: 60px 14px 22px;
+  }
+
+  .hud-left {
+    margin-left: 0;
+  }
+
+  .corner-tr img,
+  .corner-bl img {
+    height: 62px;
+  }
+}
+
+@media (max-width: 640px) {
+  .top-hud {
+    height: 48px;
+    padding: 0 10px;
+  }
+
+  .hud-left {
+    display: none;
+  }
+
+  .hud-progress {
+    margin: 0 10px 0 0;
+    gap: 5px;
+  }
+
+  .sound-toggle-btn {
+    padding: 5px 10px;
+    font-size: 0.78rem;
+  }
+
+  /* 手機直式白色框內四角 Logo 等比例縮小 */
+  .corner-tl {
+    top: 10px;
+    left: 10px;
+  }
+  .corner-tl img {
+    height: 26px;
+  }
+
+  .corner-tr {
+    top: 8px;
+    right: 10px;
+  }
+  .corner-tr img {
+    height: 46px;
+  }
+
+  .corner-bl {
+    bottom: 8px;
+    left: 10px;
+  }
+  .corner-bl img {
+    height: 46px;
+  }
+
+  .corner-br {
+    bottom: 10px;
+    right: 10px;
+  }
+  .corner-br img {
+    height: 28px;
+  }
+
+  /* 卡片上下預留安全空間，確保四角 Logo 不遮擋中央內容 */
+  .main-stage {
+    padding: 54px 10px 18px;
+    align-items: flex-start;
+  }
+
+  .glass-card,
+  .question-card {
+    padding: 60px 14px 60px;
+    border-radius: 18px;
+  }
+
+  .mode-selector {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .options-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .opt-btn {
+    min-height: 58px;
+    padding: 12px 14px;
+    font-size: 0.94rem;
+  }
+
+  .q-illustration-box {
+    max-width: 100%;
+    margin-bottom: 10px;
+  }
+
+  .result-card {
+    max-height: none;
+  }
+}
