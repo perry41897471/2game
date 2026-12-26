@@ -81,8 +81,8 @@ const QUESTIONS = [
 // ==========================================================
 const state = {
   mode: 'single', // 'single' | 'multi'
-  playerCount: 3,
-  players: [], // { name, score, streak, maxStreak, history: [{ qId, isCorrect, pickedText, correctText, points, streakBonus, timedOut }] }
+  playerNames: ['媽媽', '爸爸', '婆婆'],
+  players: [], // { name, score, streak, maxStreak, history: [...] }
   currentQIndex: 0,
   currentTurnPlayerIdx: 0,
   shuffledOptions: [], // [{ text, isCorrect }]
@@ -104,6 +104,7 @@ const el = {
     lobby: document.getElementById('lobbyScreen'),
     multiSetup: document.getElementById('multiSetupScreen'),
     handoff: document.getElementById('handoffScreen'),
+    intro: document.getElementById('questionIntroScreen'),
     question: document.getElementById('questionScreen'),
     roundLb: document.getElementById('roundLeaderboardScreen'),
     result: document.getElementById('resultScreen')
@@ -119,6 +120,8 @@ const el = {
   startGameBtn: document.getElementById('startGameBtn'),
 
   countBtns: document.querySelectorAll('.count-btn'),
+  addPlayerBtn: document.getElementById('addPlayerBtn'),
+  playerCountBadge: document.getElementById('playerCountBadge'),
   playerInputs: document.getElementById('playerInputs'),
   backToLobbyBtn: document.getElementById('backToLobbyBtn'),
   confirmMultiStartBtn: document.getElementById('confirmMultiStartBtn'),
@@ -126,6 +129,11 @@ const el = {
   handoffQBadge: document.getElementById('handoffQBadge'),
   handoffPlayerName: document.getElementById('handoffPlayerName'),
   playerReadyBtn: document.getElementById('playerReadyBtn'),
+
+  introQBadge: document.getElementById('introQBadge'),
+  introDoubleBadge: document.getElementById('introDoubleBadge'),
+  introQText: document.getElementById('introQText'),
+  introLoaderFill: document.getElementById('introLoaderFill'),
 
   qNumberBadge: document.getElementById('qNumberBadge'),
   qPlayerTag: document.getElementById('qPlayerTag'),
@@ -143,9 +151,15 @@ const el = {
   nextQuestionBtn: document.getElementById('nextQuestionBtn'),
 
   lbCorrectText: document.getElementById('lbCorrectText'),
+  lbDistBars: document.getElementById('lbDistBars'),
   roundLeaderboardList: document.getElementById('roundLeaderboardList'),
   lbNextBtn: document.getElementById('lbNextBtn'),
 
+  confettiLayer: document.getElementById('confettiLayer'),
+  podiumStatusHint: document.getElementById('podiumStatusHint'),
+  podiumStage: document.getElementById('podiumStage'),
+  singleResultSummary: document.getElementById('singleResultSummary'),
+  resultDetailsWrap: document.getElementById('resultDetailsWrap'),
   rankEmoji: document.getElementById('rankEmoji'),
   rankTitle: document.getElementById('rankTitle'),
   finalScoreNum: document.getElementById('finalScoreNum'),
@@ -405,26 +419,58 @@ function shuffleArray(arr) {
 // ==========================================================
 // 初始化玩家與多人設定
 // ==========================================================
-function renderPlayerInputs() {
-  el.playerInputs.innerHTML = '';
-  for (let i = 0; i < state.playerCount; i++) {
-    const wrap = document.createElement('div');
-    wrap.className = 'player-input-item';
-    wrap.innerHTML = `
-      <label for="playerName${i}">玩家 ${i + 1} 暱稱</label>
-      <input id="playerName${i}" type="text" maxlength="10" value="${DEFAULT_NICKNAMES[i]}" placeholder="請輸入暱稱" />
-    `;
-    el.playerInputs.appendChild(wrap);
+function syncPlayerNamesFromInputs() {
+  const inputs = el.playerInputs.querySelectorAll('input');
+  if (inputs.length > 0) {
+    state.playerNames = Array.from(inputs).map((inp, idx) => inp.value || `玩家 ${idx + 1}`);
   }
 }
 
+function renderPlayerInputs() {
+  el.playerInputs.innerHTML = '';
+  const count = state.playerNames.length;
+  el.playerCountBadge.textContent = `目前共 ${count} 位玩家（不限人數）`;
+
+  el.countBtns.forEach((btn) => {
+    btn.classList.toggle('selected', Number(btn.dataset.count) === count);
+  });
+
+  state.playerNames.forEach((name, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'player-input-item';
+    const removeBtnHtml = count > 2
+      ? `<button type="button" class="player-remove-btn" data-remove-idx="${i}" aria-label="移除玩家">✕</button>`
+      : '';
+    wrap.innerHTML = `
+      ${removeBtnHtml}
+      <label for="playerName${i}">玩家 ${i + 1} 暱稱</label>
+      <input id="playerName${i}" type="text" maxlength="12" value="${name}" placeholder="請輸入暱稱" />
+    `;
+    el.playerInputs.appendChild(wrap);
+  });
+
+  el.playerInputs.querySelectorAll('.player-remove-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx.click();
+      syncPlayerNamesFromInputs();
+      const idx = Number(btn.dataset.removeIdx);
+      if (state.playerNames.length > 2) {
+        state.playerNames.splice(idx, 1);
+        renderPlayerInputs();
+      }
+    });
+  });
+}
+
 function createPlayers(names) {
-  return names.map((name) => ({
+  return names.map((name, idx) => ({
+    id: idx,
     name: name.trim() || '玩家',
     score: 0,
     streak: 0,
     maxStreak: 0,
     lastRoundPoints: 0,
+    prevRank: null,
     history: []
   }));
 }
@@ -438,6 +484,25 @@ function prepareQuestionOptions(q) {
     ...q.traps.map((t) => ({ text: t, isCorrect: false }))
   ];
   state.shuffledOptions = shuffleArray(raw);
+}
+
+function showQuestionIntroThenStart() {
+  const q = QUESTIONS[state.currentQIndex];
+  updateProgressBar(state.currentQIndex);
+  el.introQBadge.textContent = `第 ${state.currentQIndex + 1} / ${QUESTIONS.length} 題`;
+  el.introDoubleBadge.classList.toggle('hidden', !q.isDouble);
+  el.introQText.textContent = q.question;
+
+  el.introLoaderFill.classList.remove('running');
+  void el.introLoaderFill.offsetWidth; // 觸發重繪重設動畫
+  el.introLoaderFill.classList.add('running');
+
+  showScreen('intro');
+  setTimeout(() => {
+    if (el.screens.intro.classList.contains('active')) {
+      startQuestionForCurrentTurn();
+    }
+  }, 2200);
 }
 
 function startQuestionForCurrentTurn() {
@@ -562,6 +627,7 @@ function handleAnswer(slotIdx) {
     isDouble: q.isDouble,
     isCorrect,
     timedOut,
+    pickedSlot: slotIdx,
     pickedText: timedOut ? '（未在時間內作答）' : pickedOption.text,
     correctText: q.correctText,
     explanation: q.explanation,
@@ -639,17 +705,62 @@ function showRoundLeaderboard() {
   const q = QUESTIONS[state.currentQIndex];
   el.lbCorrectText.textContent = q.correctText;
 
-  const sorted = [...state.players].sort((a, b) => b.score - a.score);
+  // 繪製 4 色作答分佈長條圖
+  const counts = [0, 0, 0, 0];
+  state.players.forEach((p) => {
+    const last = p.history[p.history.length - 1];
+    if (last && last.pickedSlot >= 0 && last.pickedSlot < 4) {
+      counts[last.pickedSlot] += 1;
+    }
+  });
+  const maxCount = Math.max(1, ...counts);
+  el.lbDistBars.innerHTML = '';
+  state.shuffledOptions.forEach((opt, idx) => {
+    const hPct = Math.round((counts[idx] / maxCount) * 100);
+    const col = document.createElement('div');
+    col.className = 'dist-col';
+    col.innerHTML = `
+      <div class="dist-bar-wrap">
+        <div class="dist-bar c${idx}" style="height: ${Math.max(16, hPct)}%;"></div>
+      </div>
+      <span class="dist-label">${SHAPES[idx]} ${counts[idx]}人 ${opt.isCorrect ? '✓' : ''}</span>
+    `;
+    el.lbDistBars.appendChild(col);
+  });
+
+  const sorted = [...state.players].sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.prevRank !== null && b.prevRank !== null) return a.prevRank - b.prevRank;
+    return a.id - b.id;
+  });
+
   el.roundLeaderboardList.innerHTML = '';
+  const rowElements = [];
 
   sorted.forEach((p, idx) => {
+    const newRank = idx + 1;
+    const oldRank = p.prevRank;
+    const diff = oldRank !== null ? oldRank - newRank : 0;
+
+    let rankDeltaHtml = '';
+    if (oldRank !== null) {
+      if (diff > 0) {
+        rankDeltaHtml = `<span class="rank-delta up">▲ +${diff}</span>`;
+      } else if (diff < 0) {
+        rankDeltaHtml = `<span class="rank-delta down">▼ ${Math.abs(diff)}</span>`;
+      } else {
+        rankDeltaHtml = `<span class="rank-delta same">—</span>`;
+      }
+    }
+
     const row = document.createElement('div');
-    row.className = `lb-row ${idx === 0 ? 'top-1' : ''}`;
+    row.className = `lb-row ${idx === 0 ? 'top-1' : ''} ${diff > 0 ? 'overtake-up' : ''}`;
     const streakHtml = p.streak >= 2 ? `<small style="color:#ea580c;"> 🔥${p.streak}連勝</small>` : '';
     row.innerHTML = `
       <div class="lb-left">
-        <span class="lb-rank-badge">${idx + 1}</span>
+        <span class="lb-rank-badge">${newRank}</span>
         <span>${p.name}${streakHtml}</span>
+        ${rankDeltaHtml}
       </div>
       <div class="lb-right">
         <div class="lb-total">${p.score} 分</div>
@@ -658,15 +769,45 @@ function showRoundLeaderboard() {
         </div>
       </div>
     `;
+
     el.roundLeaderboardList.appendChild(row);
+    rowElements.push({ row, oldRank, newRank });
+    p.prevRank = newRank;
   });
+
+  showScreen('roundLb');
+
+  // 若有排名變動，執行平滑上下移動動畫（FLIP 位移）
+  const hasMovement = rowElements.some((item) => item.oldRank !== null && item.oldRank !== item.newRank);
+  if (hasMovement) {
+    const firstRow = rowElements[0]?.row;
+    const stepH = (firstRow && firstRow.getBoundingClientRect().height > 0)
+      ? firstRow.getBoundingClientRect().height + 10
+      : 72;
+    rowElements.forEach(({ row, oldRank, newRank }) => {
+      if (oldRank !== null && oldRank !== newRank) {
+        const offsetY = (oldRank - newRank) * stepH;
+        row.style.transition = 'none';
+        row.style.transform = `translateY(${offsetY}px)`;
+      }
+    });
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        rowElements.forEach(({ row, oldRank, newRank }) => {
+          if (oldRank !== null && oldRank !== newRank) {
+            row.style.transition = 'transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)';
+            row.style.transform = 'translateY(0)';
+          }
+        });
+      });
+    });
+  }
 
   el.lbNextBtn.textContent =
     state.currentQIndex < QUESTIONS.length - 1 ? '前往下一題 ➔' : '結算家庭冠軍與解析 🏆';
 
   sfx.correct();
   playLobbyBgm();
-  showScreen('roundLb');
 }
 
 function advanceAfterQuestion() {
@@ -677,7 +818,7 @@ function advanceAfterQuestion() {
     if (state.mode === 'multi') {
       showHandoffScreen();
     } else {
-      startQuestionForCurrentTurn();
+      showQuestionIntroThenStart();
     }
   } else {
     showFinalResult();
@@ -690,16 +831,84 @@ function advanceAfterQuestion() {
 function showFinalResult() {
   updateProgressBar(QUESTIONS.length, true);
   playPodiumBgm();
-  sfx.fanfare();
 
   const sortedPlayers = [...state.players].sort((a, b) => b.score - a.score);
   const topPlayer = sortedPlayers[0];
   const percent = Math.min(100, Math.round((topPlayer.score / MAX_POSSIBLE_SCORE) * 100));
   const rank = getRankInfo(percent);
 
+  // 產生彩帶動畫
+  el.confettiLayer.innerHTML = '';
+  const confettiColors = ['#e21b3c', '#1368ce', '#d89e00', '#26890c', '#a855f7'];
+  for (let i = 0; i < 18; i++) {
+    const piece = document.createElement('span');
+    piece.className = 'confetti-piece';
+    piece.style.left = `${(i * 5.6) % 100}%`;
+    piece.style.background = confettiColors[i % confettiColors.length];
+    piece.style.animationDelay = `${(i * 0.16) % 2.2}s`;
+    el.confettiLayer.appendChild(piece);
+  }
+
+  // 多人模式：從第 3 名 → 第 2 名 → 第 1 名依序揭曉頒獎台
+  if (state.mode === 'multi') {
+    el.podiumStage.classList.remove('hidden');
+    el.podiumStatusHint.classList.remove('hidden');
+    el.resultDetailsWrap.classList.add('ceremony-wait');
+    el.podiumStage.innerHTML = '';
+
+    const order = [
+      { idx: 1, cls: 'p2', medal: '🥈', label: '第 2 名' },
+      { idx: 0, cls: 'p1', medal: '🥇', label: '第 1 名' },
+      { idx: 2, cls: 'p3', medal: '🥉', label: '第 3 名' }
+    ];
+    const colMap = {};
+    order.forEach((slot) => {
+      const p = sortedPlayers[slot.idx];
+      if (!p) return;
+      const col = document.createElement('div');
+      col.className = `podium-col ${slot.cls}`;
+      col.innerHTML = `
+        <div class="podium-rank-label">${slot.label}</div>
+        <div class="podium-name">${p.name}</div>
+        <div class="podium-pts">${p.score} 分</div>
+        <div class="podium-block">${slot.medal}</div>
+      `;
+      el.podiumStage.appendChild(col);
+      colMap[slot.idx] = { col, p, label: slot.label, medal: slot.medal };
+    });
+
+    // 依序從 3 -> 2 -> 1 揭曉
+    const revealSequence = [2, 1, 0].filter((i) => Boolean(colMap[i]));
+    el.podiumStatusHint.textContent = '🥁 頒獎典禮開始！準備揭曉前三名...';
+
+    revealSequence.forEach((rankIdx, stepIdx) => {
+      const delayMs = 500 + stepIdx * 1500;
+      setTimeout(() => {
+        if (!el.screens.result.classList.contains('active')) return;
+        const entry = colMap[rankIdx];
+        entry.col.classList.add('revealed');
+        el.podiumStatusHint.textContent = rankIdx === 0
+          ? `${entry.medal} ${entry.label}：【${entry.p.name}】（總冠軍！）`
+          : `${entry.medal} ${entry.label}：【${entry.p.name}】`;
+
+        if (rankIdx === 0) {
+          sfx.fanfare();
+          el.resultDetailsWrap.classList.remove('ceremony-wait');
+        } else {
+          playTone(rankIdx === 2 ? 523.25 : 659.25, 0.22, 'triangle', 0.16);
+        }
+      }, delayMs);
+    });
+  } else {
+    el.podiumStage.classList.add('hidden');
+    el.podiumStatusHint.classList.add('hidden');
+    el.resultDetailsWrap.classList.remove('ceremony-wait');
+    sfx.fanfare();
+  }
+
   el.rankEmoji.textContent = rank.emoji;
   if (state.mode === 'multi') {
-    el.rankTitle.textContent = `冠軍：${topPlayer.name}（${rank.title}）`;
+    el.singleResultSummary.classList.add('hidden');
     el.multiFinalBoard.classList.remove('hidden');
     el.multiFinalList.innerHTML = '';
     sortedPlayers.forEach((p, idx) => {
@@ -721,6 +930,7 @@ function showFinalResult() {
       el.multiFinalList.appendChild(item);
     });
   } else {
+    el.singleResultSummary.classList.remove('hidden');
     el.rankTitle.textContent = rank.title;
     el.multiFinalBoard.classList.add('hidden');
   }
@@ -849,7 +1059,7 @@ el.startGameBtn.addEventListener('click', () => {
     state.currentQIndex = 0;
     state.currentTurnPlayerIdx = 0;
     prepareQuestionOptions(QUESTIONS[0]);
-    startQuestionForCurrentTurn();
+    showQuestionIntroThenStart();
   } else {
     renderPlayerInputs();
     showScreen('multiSetup');
@@ -859,11 +1069,24 @@ el.startGameBtn.addEventListener('click', () => {
 el.countBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     sfx.click();
-    state.playerCount = Number(btn.dataset.count);
-    el.countBtns.forEach((b) => b.classList.remove('selected'));
-    btn.classList.add('selected');
+    syncPlayerNamesFromInputs();
+    const targetCount = Number(btn.dataset.count);
+    const nextNames = [];
+    for (let i = 0; i < targetCount; i++) {
+      nextNames.push(state.playerNames[i] || DEFAULT_NICKNAMES[i] || `玩家 ${i + 1}`);
+    }
+    state.playerNames = nextNames;
     renderPlayerInputs();
   });
+});
+
+el.addPlayerBtn.addEventListener('click', () => {
+  sfx.click();
+  syncPlayerNamesFromInputs();
+  const nextIdx = state.playerNames.length;
+  state.playerNames.push(DEFAULT_NICKNAMES[nextIdx] || `玩家 ${nextIdx + 1}`);
+  renderPlayerInputs();
+  el.playerInputs.scrollTop = el.playerInputs.scrollHeight;
 });
 
 el.backToLobbyBtn.addEventListener('click', () => {
@@ -872,13 +1095,9 @@ el.backToLobbyBtn.addEventListener('click', () => {
 });
 
 el.confirmMultiStartBtn.addEventListener('click', () => {
-  sfx.click();
-  const names = [];
-  for (let i = 0; i < state.playerCount; i++) {
-    const input = document.getElementById(`playerName${i}`);
-    names.push(input ? input.value : DEFAULT_NICKNAMES[i]);
-  }
-  state.players = createPlayers(names);
+  sfx.gong();
+  syncPlayerNamesFromInputs();
+  state.players = createPlayers(state.playerNames);
   state.currentQIndex = 0;
   state.currentTurnPlayerIdx = 0;
   prepareQuestionOptions(QUESTIONS[0]);
@@ -926,6 +1145,75 @@ el.fbShareBtn.addEventListener('click', () => {
   const topPlayer = sortedPlayers[0];
   const percent = Math.min(100, Math.round((topPlayer.score / MAX_POSSIBLE_SCORE) * 100));
   const rank = getRankInfo(percent);
+
+  // 產生彩帶動畫
+  el.confettiLayer.innerHTML = '';
+  const confettiColors = ['#e21b3c', '#1368ce', '#d89e00', '#26890c', '#a855f7'];
+  for (let i = 0; i < 18; i++) {
+    const piece = document.createElement('span');
+    piece.className = 'confetti-piece';
+    piece.style.left = `${(i * 5.6) % 100}%`;
+    piece.style.background = confettiColors[i % confettiColors.length];
+    piece.style.animationDelay = `${(i * 0.16) % 2.2}s`;
+    el.confettiLayer.appendChild(piece);
+  }
+
+  // 多人模式：從第 3 名 → 第 2 名 → 第 1 名依序揭曉頒獎台
+  if (state.mode === 'multi') {
+    el.podiumStage.classList.remove('hidden');
+    el.podiumStatusHint.classList.remove('hidden');
+    el.resultDetailsWrap.classList.add('ceremony-wait');
+    el.podiumStage.innerHTML = '';
+
+    const order = [
+      { idx: 1, cls: 'p2', medal: '🥈', label: '第 2 名' },
+      { idx: 0, cls: 'p1', medal: '🥇', label: '第 1 名' },
+      { idx: 2, cls: 'p3', medal: '🥉', label: '第 3 名' }
+    ];
+    const colMap = {};
+    order.forEach((slot) => {
+      const p = sortedPlayers[slot.idx];
+      if (!p) return;
+      const col = document.createElement('div');
+      col.className = `podium-col ${slot.cls}`;
+      col.innerHTML = `
+        <div class="podium-rank-label">${slot.label}</div>
+        <div class="podium-name">${p.name}</div>
+        <div class="podium-pts">${p.score} 分</div>
+        <div class="podium-block">${slot.medal}</div>
+      `;
+      el.podiumStage.appendChild(col);
+      colMap[slot.idx] = { col, p, label: slot.label, medal: slot.medal };
+    });
+
+    // 依序從 3 -> 2 -> 1 揭曉
+    const revealSequence = [2, 1, 0].filter((i) => Boolean(colMap[i]));
+    el.podiumStatusHint.textContent = '🥁 頒獎典禮開始！準備揭曉前三名...';
+
+    revealSequence.forEach((rankIdx, stepIdx) => {
+      const delayMs = 500 + stepIdx * 1500;
+      setTimeout(() => {
+        if (!el.screens.result.classList.contains('active')) return;
+        const entry = colMap[rankIdx];
+        entry.col.classList.add('revealed');
+        el.podiumStatusHint.textContent = rankIdx === 0
+          ? `${entry.medal} ${entry.label}：【${entry.p.name}】（總冠軍！）`
+          : `${entry.medal} ${entry.label}：【${entry.p.name}】`;
+
+        if (rankIdx === 0) {
+          sfx.fanfare();
+          el.resultDetailsWrap.classList.remove('ceremony-wait');
+        } else {
+          playTone(rankIdx === 2 ? 523.25 : 659.25, 0.22, 'triangle', 0.16);
+        }
+      }, delayMs);
+    });
+  } else {
+    el.podiumStage.classList.add('hidden');
+    el.podiumStatusHint.classList.add('hidden');
+    el.resultDetailsWrap.classList.remove('ceremony-wait');
+    sfx.fanfare();
+  }
 
   const shareText = `我在《月子生活迷思大破解：飲食進補篇》獲得 ${topPlayer.score} 分（百分制 ${percent} 分），榮獲「${rank.emoji} ${rank.title}」！你也來挑戰看看吧！`;
   const shareUrl = window.location.href;

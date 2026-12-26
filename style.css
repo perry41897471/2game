@@ -530,14 +530,41 @@ html, body {
   border-color: var(--kahoot-purple);
 }
 
+.btn-add-player {
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 2px dashed #7c3aed;
+  background: #f5f3ff;
+  font-family: inherit;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #5b21b6;
+  cursor: pointer;
+}
+
+.btn-add-player:hover {
+  background: #ede9fe;
+}
+
+.player-count-badge {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #5b21b6;
+  margin-bottom: 12px;
+}
+
 .player-inputs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 12px;
   margin-bottom: 22px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 2px;
 }
 
 .player-input-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   text-align: left;
@@ -545,6 +572,24 @@ html, body {
   padding: 10px 14px;
   border-radius: var(--radius-sm);
   border: 2px solid #e2e8f0;
+}
+
+.player-remove-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 0.82rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .player-input-item label {
@@ -615,6 +660,65 @@ html, body {
 .btn-ready {
   font-size: 1.18rem;
   padding: 15px 34px;
+}
+
+/* ==========================================================
+   3.5 題目前導預覽畫面（Kahoot! 讀題緩衝）
+   ========================================================== */
+.intro-card {
+  text-align: center;
+  padding: 54px 28px;
+}
+
+.intro-q-badge {
+  display: inline-block;
+  background: #2d0d61;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 900;
+  padding: 7px 20px;
+  border-radius: 999px;
+  margin-bottom: 16px;
+}
+
+.intro-q-text {
+  font-size: clamp(1.35rem, 3.2vw, 1.9rem);
+  font-weight: 900;
+  color: #1e1b4b;
+  line-height: 1.45;
+  margin-bottom: 24px;
+}
+
+.intro-loader {
+  width: 100%;
+  max-width: 360px;
+  height: 10px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 0 auto 12px;
+}
+
+.intro-loader-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #7c3aed, #f59e0b);
+  border-radius: 999px;
+}
+
+.intro-loader-fill.running {
+  animation: introProgress 2.2s linear forwards;
+}
+
+@keyframes introProgress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+.intro-hint {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 
 /* ==========================================================
@@ -935,6 +1039,52 @@ html, body {
   line-height: 1.5;
 }
 
+/* 4色選項作答分佈長條圖 */
+.lb-dist-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #6ee7b7;
+}
+
+.dist-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.dist-bar-wrap {
+  width: 100%;
+  height: 52px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 8px;
+  padding: 4px;
+}
+
+.dist-bar {
+  width: 72%;
+  min-height: 8px;
+  border-radius: 6px 6px 2px 2px;
+  transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dist-bar.c0 { background: var(--kahoot-red); }
+.dist-bar.c1 { background: var(--kahoot-blue); }
+.dist-bar.c2 { background: var(--kahoot-yellow); }
+.dist-bar.c3 { background: var(--kahoot-green); }
+
+.dist-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #064e3b;
+}
+
 .leaderboard-list {
   display: flex;
   flex-direction: column;
@@ -951,11 +1101,48 @@ html, body {
   padding: 12px 16px;
   border: 2px solid #e2e8f0;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+  will-change: transform;
 }
 
 .lb-row.top-1 {
   border-color: #f59e0b;
   background: #fffbeb;
+}
+
+.lb-row.overtake-up {
+  border-color: #22c55e;
+  box-shadow: 0 6px 18px rgba(34, 197, 94, 0.22);
+}
+
+.rank-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.rank-delta.up {
+  background: #dcfce7;
+  color: #15803d;
+  animation: arrowBounce 0.7s ease;
+}
+
+.rank-delta.down {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.rank-delta.same {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+@keyframes arrowBounce {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-4px); }
 }
 
 .lb-left {
@@ -1005,10 +1192,141 @@ html, body {
 }
 
 .result-hero {
+  position: relative;
   text-align: center;
   padding-bottom: 18px;
   border-bottom: 2px dashed #cbd5e1;
   margin-bottom: 18px;
+  overflow: hidden;
+}
+
+/* 頒獎台與彩帶 */
+.confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0.9;
+  animation: confettiFall 2.8s linear infinite;
+}
+
+@keyframes confettiFall {
+  0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(260px) rotate(360deg); opacity: 0; }
+}
+
+.podium-stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px auto 16px;
+  max-width: 440px;
+  padding-top: 8px;
+}
+
+.podium-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(32px) scale(0.9);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.podium-col.revealed {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.podium-col.p1.revealed .podium-block {
+  box-shadow: 0 0 28px rgba(245, 158, 11, 0.65), 0 8px 18px rgba(45, 13, 97, 0.25);
+}
+
+.podium-status-hint {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #6d28d9;
+  margin-bottom: 10px;
+  min-height: 22px;
+}
+
+.result-details-wrap {
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.result-details-wrap.ceremony-wait {
+  opacity: 0.15;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+
+.podium-rank-label {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 900;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #4c1d95;
+  margin-bottom: 4px;
+}
+
+.podium-col.p1 .podium-rank-label {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.podium-name {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #1e1b4b;
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}
+
+.podium-pts {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #6d28d9;
+  margin-bottom: 6px;
+}
+
+.podium-block {
+  width: 100%;
+  border-radius: 12px 12px 4px 4px;
+  color: #fff;
+  font-weight: 900;
+  font-size: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(45, 13, 97, 0.22);
+}
+
+.podium-col.p1 .podium-block {
+  height: 92px;
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+}
+.podium-col.p2 .podium-block {
+  height: 68px;
+  background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%);
+}
+.podium-col.p3 .podium-block {
+  height: 50px;
+  background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
 }
 
 .rank-emoji {

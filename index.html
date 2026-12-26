@@ -92,7 +92,7 @@
             <span class="mode-emoji">👨‍👩‍👧‍👦</span>
             <span class="mode-info">
               <strong>多人同樂</strong>
-              <small>2～4 人同機輪流盲選・家庭 PK 賽</small>
+              <small>2 人以上不限人數・同機輪流盲選 PK</small>
             </span>
           </button>
         </div>
@@ -117,13 +117,16 @@
     <section class="screen" id="multiSetupScreen" aria-label="多人同樂設定">
       <div class="glass-card setup-card">
         <h2 class="section-title">👨‍👩‍👧‍👦 家庭 PK 賽：玩家設定</h2>
-        <p class="section-sub">選擇 2～4 位玩家並輸入暱稱，採「輪流盲選」避免互相偷看答案！</p>
+        <p class="section-sub">自由新增 2 位以上玩家（不限人數），採「輪流盲選」避免互相偷看答案！</p>
 
-        <div class="player-count-row" role="group" aria-label="選擇玩家人數">
+        <div class="player-count-row" role="group" aria-label="快速設定或新增玩家">
           <button type="button" class="count-btn" data-count="2">2 人</button>
           <button type="button" class="count-btn selected" data-count="3">3 人</button>
           <button type="button" class="count-btn" data-count="4">4 人</button>
+          <button type="button" class="btn-add-player" id="addPlayerBtn">＋ 新增玩家</button>
         </div>
+
+        <div class="player-count-badge" id="playerCountBadge">目前共 3 位玩家</div>
 
         <div class="player-inputs" id="playerInputs">
           <!-- JS 動態產生 -->
@@ -146,6 +149,19 @@
         <button type="button" class="btn-primary btn-ready" id="playerReadyBtn">
           我準備好了，看題目！
         </button>
+      </div>
+    </section>
+
+    <!-- 3.5 題目前導預覽畫面（類 Kahoot! 讀題緩衝） -->
+    <section class="screen" id="questionIntroScreen" aria-label="題目預覽">
+      <div class="glass-card intro-card">
+        <div class="intro-q-badge" id="introQBadge">第 1 / 5 題</div>
+        <div class="q-double-badge hidden" id="introDoubleBadge" style="margin-bottom: 12px;">★ 雙倍計分題（最高 2,000 分）</div>
+        <h2 class="intro-q-text" id="introQText">題目載入中...</h2>
+        <div class="intro-loader">
+          <div class="intro-loader-fill" id="introLoaderFill"></div>
+        </div>
+        <p class="intro-hint">看清楚題目，準備開始 20 秒搶答！</p>
       </div>
     </section>
 
@@ -221,6 +237,7 @@
         <div class="lb-answer-reveal">
           <span class="lb-tag">本題正確觀念</span>
           <p class="lb-correct-text" id="lbCorrectText"></p>
+          <div class="lb-dist-bars" id="lbDistBars" aria-label="作答分佈統計"></div>
         </div>
 
         <h2 class="section-title">🏆 本回合家庭排行榜</h2>
@@ -237,19 +254,25 @@
     <!-- 6. 最終結算、階級評定與錯題解析報告 -->
     <section class="screen" id="resultScreen" aria-label="遊戲結算與迷思解析">
       <div class="glass-card result-card">
-        <!-- 結算標頭 -->
+        <!-- 結算標頭與 Kahoot 風格頒獎台 -->
         <div class="result-hero" id="resultHero">
-          <div class="rank-emoji" id="rankEmoji">👑</div>
-          <div class="rank-title" id="rankTitle">月子知識王</div>
-          <div class="score-summary">
-            <span class="final-score-num" id="finalScoreNum">0</span>
-            <span class="final-score-unit">分</span>
-            <span class="final-percent-pill" id="finalPercentPill">百分制：0 分</span>
+          <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+          <div class="podium-status-hint hidden" id="podiumStatusHint">🥁 頒獎典禮即將開始...</div>
+          <div class="podium-stage hidden" id="podiumStage" aria-label="前三名頒獎台"></div>
+          <div id="singleResultSummary">
+            <div class="rank-emoji" id="rankEmoji">👑</div>
+            <div class="rank-title" id="rankTitle">月子知識王</div>
+            <div class="score-summary">
+              <span class="final-score-num" id="finalScoreNum">0</span>
+              <span class="final-score-unit">分</span>
+              <span class="final-percent-pill" id="finalPercentPill">百分制：0 分</span>
+            </div>
+            <p class="rank-comment" id="rankComment"></p>
           </div>
-          <p class="rank-comment" id="rankComment"></p>
         </div>
 
         <!-- 多人最終名次（僅多人模式顯示） -->
+        <div class="result-details-wrap" id="resultDetailsWrap">
         <div class="multi-final-board hidden" id="multiFinalBoard">
           <h3>👨‍👩‍👧‍👦 家庭 PK 最終成績</h3>
           <div id="multiFinalList"></div>
@@ -286,6 +309,7 @@
           <div class="review-list" id="reviewList">
             <!-- JS 動態產生錯題或複習卡片 -->
           </div>
+        </div>
         </div>
       </div>
     </section>
