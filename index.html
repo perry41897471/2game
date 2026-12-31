@@ -11,7 +11,9 @@
   <meta property="og:locale" content="zh_TW" />
   <meta property="og:title" content="《月子生活迷思大破解：飲食進補篇》限時搶答挑戰！" />
   <meta property="og:description" content="產後照護觀念大考驗！支援單人挑戰與家庭多人同樂 PK，5 題帶你破解坐月子飲食迷思，快來測測你的月子知識階級！" />
-  <meta property="og:image" content="assets/q1_water.jpg" />
+  <meta property="og:image" content="assets/game-02.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="月子生活迷思大破解：飲食進補篇" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -29,9 +31,7 @@
 
   <!-- 頂部控制列：進度條 + 音效開關 -->
   <header class="top-hud">
-    <div class="hud-left">
-      <span class="hud-badge" id="hudModeBadge">互動衛教小遊戲</span>
-    </div>
+    <div class="hud-left"></div>
     <div class="hud-progress" id="hudProgress" aria-label="答題進度">
       <span class="progress-seg" data-idx="0"></span>
       <span class="progress-seg" data-idx="1"></span>
@@ -76,7 +76,7 @@
         </h1>
         <p class="lobby-desc">
           坐月子不能喝白開水？每天都要吃麻油雞？<br />
-          挑戰 <strong>5 道精選迷思題</strong>，越快答對分數越高，還有連勝與第 4 題雙倍計分！
+          挑戰 <strong>5 道精選迷思題</strong>，每題 20 分、滿分 100 分，破解常見產後飲食迷思！
         </p>
 
         <!-- 模式選擇 -->
@@ -100,8 +100,8 @@
         <!-- 規則摘要 -->
         <div class="rules-strip">
           <span>⏱️ 每題 20 秒</span>
-          <span>🔥 連勝最高 +500</span>
-          <span>✨ 第 4 題雙倍計分</span>
+          <span>🎯 每題 20 分（共 5 題）</span>
+          <span>🏆 滿分 100 分</span>
         </div>
 
         <!-- 開始遊戲按鈕 -->
@@ -155,8 +155,7 @@
     <!-- 3.5 題目前導預覽畫面（類 Kahoot! 讀題緩衝） -->
     <section class="screen" id="questionIntroScreen" aria-label="題目預覽">
       <div class="glass-card intro-card">
-        <div class="intro-q-badge" id="introQBadge">第 1 / 5 題</div>
-        <div class="q-double-badge hidden" id="introDoubleBadge" style="margin-bottom: 12px;">★ 雙倍計分題（最高 2,000 分）</div>
+        <div class="intro-q-badge" id="introQBadge">第 1 / 5 題（20 分）</div>
         <h2 class="intro-q-text" id="introQText">題目載入中...</h2>
         <div class="intro-loader">
           <div class="intro-loader-fill" id="introLoaderFill"></div>
@@ -173,7 +172,6 @@
           <div class="q-meta-left">
             <span class="q-number" id="qNumberBadge">第 1 / 5 題</span>
             <span class="q-player-tag hidden" id="qPlayerTag">目前作答：媽媽</span>
-            <span class="q-double-badge hidden" id="qDoubleBadge">★ 雙倍計分題</span>
           </div>
           <div class="q-meta-right">
             <span class="q-score-pill" id="qScorePill">總分：0</span>
@@ -265,7 +263,7 @@
             <div class="score-summary">
               <span class="final-score-num" id="finalScoreNum">0</span>
               <span class="final-score-unit">分</span>
-              <span class="final-percent-pill" id="finalPercentPill">百分制：0 分</span>
+              <span class="final-percent-pill" id="finalPercentPill">滿分 100 分</span>
             </div>
             <p class="rank-comment" id="rankComment"></p>
           </div>
@@ -278,17 +276,10 @@
           <div id="multiFinalList"></div>
         </div>
 
-        <!-- Facebook 社群分享按鈕 -->
+        <!-- 重新挑戰按鈕 -->
         <div class="share-actions">
-          <button type="button" class="btn-fb-share" id="fbShareBtn">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z"/>
-            </svg>
-            分享我的月子知識階級到 Facebook
-          </button>
           <button type="button" class="btn-secondary" id="playAgainBtn">再玩一次 🔄</button>
         </div>
-        <div class="copy-toast hidden" id="copyToast">已複製成績文字，快貼到 Facebook 與親友分享吧！</div>
 
         <!-- 迷思大破解：錯題解析與學習回饋系統 -->
         <div class="review-section" id="reviewSection">
@@ -320,7 +311,7 @@
   <!-- 隱藏的音樂播放器（輕量化 .m4a 音軌，加速載入與 GitHub 上傳） -->
   <audio id="lobbyAudio" src="assets/bgm_lobby.m4a" preload="auto" loop playsinline></audio>
   <audio id="countdownAudio" src="assets/bgm_countdown.m4a" preload="auto" playsinline></audio>
-  <audio id="podiumAudio" src="assets/bgm_podium.m4a" preload="auto" loop playsinline></audio>
+  <audio id="podiumAudio" src="assets/bgm_podium.m4a" preload="auto" playsinline></audio>
   <audio id="incorrectAudio" src="assets/sfx_incorrect.m4a" preload="auto" playsinline></audio>
   <audio id="gongAudio" src="assets/sfx_gong.m4a" preload="auto" playsinline></audio>
 

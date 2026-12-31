@@ -3,7 +3,8 @@
    ========================================================== */
 
 const QUESTION_TIME = 20; // 每題限時 20 秒（配合 20 秒倒數音樂）
-const MAX_POSSIBLE_SCORE = 7100; // 1000 + (1000+100) + (1000+200) + (2000+300) + (1000+500)
+const POINTS_PER_QUESTION = 20; // 每題 20 分
+const MAX_POSSIBLE_SCORE = 100; // 共 5 題，滿分 100 分
 const SHAPES = ['▲', '◆', '●', '■'];
 const DEFAULT_NICKNAMES = ['媽媽', '爸爸', '婆婆', '神隊友'];
 
@@ -50,7 +51,7 @@ const QUESTIONS = [
   },
   {
     id: 4,
-    isDouble: true,
+    isDouble: false,
     image: 'assets/q4_breastfeeding.jpg',
     question: '第 4 題：坐月子要大量進補，多吃麻油、酒類料理，才有奶水？',
     correctText: '母乳分泌主要與寶寶吸吮、哺乳頻率及乳汁移出情況有關，並非吃越多麻油雞或酒類料理奶水就越多。且酒精可能進入母乳，哺乳期間應避免飲酒及含酒料理，應以均衡營養、適量喝水為原則。',
@@ -85,6 +86,7 @@ const state = {
   players: [], // { name, score, streak, maxStreak, history: [...] }
   currentQIndex: 0,
   currentTurnPlayerIdx: 0,
+  correctSlots: [], // 每場 5 題正確答案所在的色塊位置（0紅、1藍、2黃、3綠，4色各1次＋1次重複）
   shuffledOptions: [], // [{ text, isCorrect }]
   timerId: null,
   timeLeft: QUESTION_TIME,
@@ -109,7 +111,6 @@ const el = {
     roundLb: document.getElementById('roundLeaderboardScreen'),
     result: document.getElementById('resultScreen')
   },
-  hudModeBadge: document.getElementById('hudModeBadge'),
   progressSegs: document.querySelectorAll('.progress-seg'),
   soundToggleBtn: document.getElementById('soundToggleBtn'),
   soundIcon: document.getElementById('soundIcon'),
@@ -131,13 +132,11 @@ const el = {
   playerReadyBtn: document.getElementById('playerReadyBtn'),
 
   introQBadge: document.getElementById('introQBadge'),
-  introDoubleBadge: document.getElementById('introDoubleBadge'),
   introQText: document.getElementById('introQText'),
   introLoaderFill: document.getElementById('introLoaderFill'),
 
   qNumberBadge: document.getElementById('qNumberBadge'),
   qPlayerTag: document.getElementById('qPlayerTag'),
-  qDoubleBadge: document.getElementById('qDoubleBadge'),
   qScorePill: document.getElementById('qScorePill'),
   qStreakPill: document.getElementById('qStreakPill'),
   timerWrap: document.getElementById('timerWrap'),
@@ -167,9 +166,7 @@ const el = {
   rankComment: document.getElementById('rankComment'),
   multiFinalBoard: document.getElementById('multiFinalBoard'),
   multiFinalList: document.getElementById('multiFinalList'),
-  fbShareBtn: document.getElementById('fbShareBtn'),
   playAgainBtn: document.getElementById('playAgainBtn'),
-  copyToast: document.getElementById('copyToast'),
 
   reviewPlayerTabs: document.getElementById('reviewPlayerTabs'),
   allCorrectBanner: document.getElementById('allCorrectBanner'),
@@ -284,7 +281,13 @@ const sfx = {
   }
 };
 
+let podiumSyncId = null;
+
 function stopAllBgm() {
+  if (podiumSyncId) {
+    cancelAnimationFrame(podiumSyncId);
+    podiumSyncId = null;
+  }
   el.lobbyAudio.pause();
   el.countdownAudio.pause();
   el.podiumAudio.pause();
@@ -292,16 +295,36 @@ function stopAllBgm() {
   el.gongAudio.pause();
 }
 
+function safeSeekAndPlay(audioEl, startTime, volume) {
+  audioEl.volume = volume;
+  const doPlay = () => {
+    try {
+      if (startTime > 0 && Math.abs(audioEl.currentTime - startTime) > 0.3) {
+        audioEl.currentTime = startTime;
+      }
+    } catch (_) {}
+    return audioEl.play();
+  };
+
+  if (audioEl.readyState >= 1) {
+    doPlay().catch(() => {});
+  } else {
+    const onReady = () => {
+      audioEl.removeEventListener('loadedmetadata', onReady);
+      doPlay().catch(() => {});
+    };
+    audioEl.addEventListener('loadedmetadata', onReady);
+    audioEl.play().catch(() => {});
+  }
+}
+
 function playLobbyBgm() {
   if (!state.soundEnabled || !state.audioUnlocked) return;
   el.countdownAudio.pause();
   el.podiumAudio.pause();
-  el.lobbyAudio.volume = 0.45;
   if (el.lobbyAudio.paused) {
-    if (el.lobbyAudio.currentTime < 1.8) {
-      el.lobbyAudio.currentTime = 2.0;
-    }
-    el.lobbyAudio.play().catch(() => {});
+    const startAt = el.lobbyAudio.currentTime < 1.8 ? 2.0 : el.lobbyAudio.currentTime;
+    safeSeekAndPlay(el.lobbyAudio, startAt, 0.45);
   }
 }
 
@@ -309,23 +332,17 @@ function playCountdownBgm() {
   if (!state.soundEnabled || !state.audioUnlocked) return;
   el.lobbyAudio.pause();
   el.podiumAudio.pause();
-  el.countdownAudio.volume = 0.52;
   el.countdownAudio.playbackRate = 1.0;
-  try {
-    el.countdownAudio.currentTime = 8.5;
-  } catch (_) {}
-  el.countdownAudio.play().catch(() => {});
+  safeSeekAndPlay(el.countdownAudio, 8.5, 0.52);
 }
 
-function playPodiumBgm() {
-  if (!state.soundEnabled || !state.audioUnlocked) return;
+function playPodiumBgm(startTime = 1.0) {
+  if (!state.soundEnabled || !state.audioUnlocked) return false;
   el.lobbyAudio.pause();
   el.countdownAudio.pause();
-  el.podiumAudio.volume = 0.55;
-  try {
-    el.podiumAudio.currentTime = 1.0;
-  } catch (_) {}
-  el.podiumAudio.play().catch(() => {});
+  el.podiumAudio.loop = false;
+  safeSeekAndPlay(el.podiumAudio, startTime, 0.6);
+  return true;
 }
 
 function updateSoundButtonUI() {
@@ -371,29 +388,36 @@ function getStreakBonus(streak) {
   return 0;
 }
 
-function getRankInfo(percent) {
-  if (percent >= 100) {
+function getRankInfo(score) {
+  if (score >= 100) {
     return {
       emoji: '👑',
       title: '月子知識王',
-      comment: '太強了！滿分神速破關，你就是全家最可靠的產後照護百科全書！'
+      comment: '太強了！5 題全對滿分破關，你就是全家最可靠的產後照護百科全書！'
     };
   }
-  if (percent >= 75) {
+  if (score >= 80) {
+    return {
+      emoji: '🏆',
+      title: '月子專家',
+      comment: '觀念非常紮實！距離滿分只差一題，再挑戰一次就能奪下知識王寶座！'
+    };
+  }
+  if (score >= 60) {
     return {
       emoji: '🏅',
       title: '月子高手',
-      comment: '觀念非常紮實！再快一點點就能奪下滿分知識王寶座囉！'
+      comment: '表現很棒！已經掌握多數正確觀念，記得看看下方解析把細節補齊喔！'
     };
   }
-  if (percent >= 50) {
+  if (score >= 40) {
     return {
       emoji: '⭐',
       title: '月子達人',
-      comment: '表現很棒！已經破解大半迷思，記得看看解析報告把細節補齊喔！'
+      comment: '不錯喔！破解了不少常見迷思，再多看幾眼衛教解析會更厲害！'
     };
   }
-  if (percent >= 25) {
+  if (score >= 20) {
     return {
       emoji: '📖',
       title: '月子學徒',
@@ -478,19 +502,35 @@ function createPlayers(names) {
 // ==========================================================
 // 題目載入與計時器
 // ==========================================================
-function prepareQuestionOptions(q) {
-  const raw = [
-    { text: q.correctText, isCorrect: true },
-    ...q.traps.map((t) => ({ text: t, isCorrect: false }))
-  ];
-  state.shuffledOptions = shuffleArray(raw);
+function initAnswerColorPlan() {
+  // 4 題分別為紅(0)、藍(1)、黃(2)、綠(3)，剩餘 1 題隨機重複其中 1 色，確保每場僅重複 1 次
+  const extraSlot = Math.floor(Math.random() * 4);
+  state.correctSlots = shuffleArray([0, 1, 2, 3, extraSlot]);
+}
+
+function prepareQuestionOptions(q, qIndex = state.currentQIndex) {
+  const targetSlot =
+    typeof state.correctSlots[qIndex] === 'number'
+      ? state.correctSlots[qIndex]
+      : Math.floor(Math.random() * 4);
+  const shuffledTraps = shuffleArray(q.traps);
+  const slots = new Array(4);
+  let trapIdx = 0;
+
+  for (let i = 0; i < 4; i++) {
+    if (i === targetSlot) {
+      slots[i] = { text: q.correctText, isCorrect: true };
+    } else {
+      slots[i] = { text: shuffledTraps[trapIdx++], isCorrect: false };
+    }
+  }
+  state.shuffledOptions = slots;
 }
 
 function showQuestionIntroThenStart() {
   const q = QUESTIONS[state.currentQIndex];
   updateProgressBar(state.currentQIndex);
-  el.introQBadge.textContent = `第 ${state.currentQIndex + 1} / ${QUESTIONS.length} 題`;
-  el.introDoubleBadge.classList.toggle('hidden', !q.isDouble);
+  el.introQBadge.textContent = `第 ${state.currentQIndex + 1} / ${QUESTIONS.length} 題（20 分）`;
   el.introQText.textContent = q.question;
 
   el.introLoaderFill.classList.remove('running');
@@ -514,7 +554,6 @@ function startQuestionForCurrentTurn() {
 
   updateProgressBar(state.currentQIndex);
   el.qNumberBadge.textContent = `第 ${state.currentQIndex + 1} / ${QUESTIONS.length} 題`;
-  el.qDoubleBadge.classList.toggle('hidden', !q.isDouble);
 
   if (state.mode === 'multi') {
     el.qPlayerTag.classList.remove('hidden');
@@ -601,38 +640,29 @@ function handleAnswer(slotIdx) {
   const isCorrect = Boolean(pickedOption && pickedOption.isCorrect);
 
   let basePoints = 0;
-  let streakBonus = 0;
 
   if (isCorrect) {
-    // 依據剩餘時間計算 500 ~ 1000 分
-    const speedRatio = Math.max(0, Math.min(1, state.timeLeft / QUESTION_TIME));
-    basePoints = Math.round(500 + 500 * speedRatio);
-    if (q.isDouble) {
-      basePoints *= 2;
-    }
+    basePoints = POINTS_PER_QUESTION;
     player.streak += 1;
     player.maxStreak = Math.max(player.maxStreak, player.streak);
-    streakBonus = getStreakBonus(player.streak);
   } else {
     player.streak = 0;
   }
 
-  const totalRoundPoints = basePoints + streakBonus;
+  const totalRoundPoints = basePoints;
   player.score += totalRoundPoints;
   player.lastRoundPoints = totalRoundPoints;
 
   player.history.push({
     qId: q.id,
     question: q.question,
-    isDouble: q.isDouble,
     isCorrect,
     timedOut,
     pickedSlot: slotIdx,
     pickedText: timedOut ? '（未在時間內作答）' : pickedOption.text,
     correctText: q.correctText,
     explanation: q.explanation,
-    points: totalRoundPoints,
-    streakBonus
+    points: totalRoundPoints
   });
 
   // 鎖定按鈕
@@ -669,8 +699,7 @@ function handleAnswer(slotIdx) {
 
     if (isCorrect) {
       sfx.correct();
-      const bonusNote = streakBonus > 0 ? `（含 ${player.streak} 連勝 +${streakBonus}）` : '';
-      el.singleFeedbackStatus.textContent = `✅ 答對了！本題獲得 +${totalRoundPoints} 分 ${bonusNote}`;
+      el.singleFeedbackStatus.textContent = `✅ 答對了！本題獲得 +${totalRoundPoints} 分`;
     } else if (timedOut) {
       sfx.wrong();
       el.singleFeedbackStatus.textContent = '⏰ 時間到！本題得 0 分，連勝歸零。';
@@ -830,7 +859,7 @@ function advanceAfterQuestion() {
 // ==========================================================
 function showFinalResult() {
   updateProgressBar(QUESTIONS.length, true);
-  playPodiumBgm();
+  stopAllBgm();
 
   const sortedPlayers = [...state.players].sort((a, b) => b.score - a.score);
   const topPlayer = sortedPlayers[0];
@@ -849,7 +878,7 @@ function showFinalResult() {
     el.confettiLayer.appendChild(piece);
   }
 
-  // 多人模式：從第 3 名 → 第 2 名 → 第 1 名依序揭曉頒獎台
+  // 多人模式：從第 3 名 → 第 2 名 → 第 1 名依序揭曉，與頒獎音樂精準同步（2 人局跳過第 3 名音樂）
   if (state.mode === 'multi') {
     el.podiumStage.classList.remove('hidden');
     el.podiumStatusHint.classList.remove('hidden');
@@ -877,28 +906,66 @@ function showFinalResult() {
       colMap[slot.idx] = { col, p, label: slot.label, medal: slot.medal };
     });
 
-    // 依序從 3 -> 2 -> 1 揭曉
-    const revealSequence = [2, 1, 0].filter((i) => Boolean(colMap[i]));
-    el.podiumStatusHint.textContent = '🥁 頒獎典禮開始！準備揭曉前三名...';
+    const hasThird = Boolean(colMap[2]);
+    // 2 位玩家直接從 5.5 秒（第 2 名鼓點前奏）開始，跳過第 3 名音樂
+    const podiumStartSec = hasThird ? 1.0 : 5.5;
+    const isPlayingAudio = playPodiumBgm(podiumStartSec);
 
-    revealSequence.forEach((rankIdx, stepIdx) => {
-      const delayMs = 500 + stepIdx * 1500;
-      setTimeout(() => {
+    // 對應 bgm_podium.m4a 的實際鼓點揭曉時間（秒）
+    const cues = hasThird
+      ? [
+          { rankIdx: 2, timeSec: 4.8 },
+          { rankIdx: 1, timeSec: 8.8 },
+          { rankIdx: 0, timeSec: 15.0 }
+        ]
+      : [
+          { rankIdx: 1, timeSec: 8.8 },
+          { rankIdx: 0, timeSec: 15.0 }
+        ];
+
+    const revealed = new Set();
+    el.podiumStatusHint.textContent = hasThird
+      ? '🥁 頒獎典禮開始！準備揭曉前三名...'
+      : '🥁 頒獎典禮開始！準備揭曉冠亞軍...';
+
+    const revealRank = (rankIdx) => {
+      if (revealed.has(rankIdx)) return;
+      revealed.add(rankIdx);
+      const entry = colMap[rankIdx];
+      if (!entry) return;
+      entry.col.classList.add('revealed');
+      el.podiumStatusHint.textContent = rankIdx === 0
+        ? `${entry.medal} ${entry.label}：【${entry.p.name}】（總冠軍！）`
+        : `${entry.medal} ${entry.label}：【${entry.p.name}】`;
+      if (rankIdx === 0) {
+        el.resultDetailsWrap.classList.remove('ceremony-wait');
+      }
+    };
+
+    if (isPlayingAudio) {
+      const syncLoop = () => {
         if (!el.screens.result.classList.contains('active')) return;
-        const entry = colMap[rankIdx];
-        entry.col.classList.add('revealed');
-        el.podiumStatusHint.textContent = rankIdx === 0
-          ? `${entry.medal} ${entry.label}：【${entry.p.name}】（總冠軍！）`
-          : `${entry.medal} ${entry.label}：【${entry.p.name}】`;
-
-        if (rankIdx === 0) {
-          sfx.fanfare();
-          el.resultDetailsWrap.classList.remove('ceremony-wait');
-        } else {
-          playTone(rankIdx === 2 ? 523.25 : 659.25, 0.22, 'triangle', 0.16);
+        const t = el.podiumAudio.currentTime;
+        cues.forEach((cue) => {
+          if (t >= cue.timeSec) {
+            revealRank(cue.rankIdx);
+          }
+        });
+        if (revealed.size < cues.length && !el.podiumAudio.ended) {
+          podiumSyncId = requestAnimationFrame(syncLoop);
         }
-      }, delayMs);
-    });
+      };
+      podiumSyncId = requestAnimationFrame(syncLoop);
+    } else {
+      // 靜音模式下使用對應節奏自動揭曉
+      cues.forEach((cue, stepIdx) => {
+        const delayMs = 600 + stepIdx * 1600;
+        setTimeout(() => {
+          if (!el.screens.result.classList.contains('active')) return;
+          revealRank(cue.rankIdx);
+        }, delayMs);
+      });
+    }
   } else {
     el.podiumStage.classList.add('hidden');
     el.podiumStatusHint.classList.add('hidden');
@@ -917,6 +984,7 @@ function showFinalResult() {
       const item = document.createElement('div');
       item.className = `lb-row ${idx === 0 ? 'top-1' : ''}`;
       item.style.marginBottom = '8px';
+      const correctCount = p.history.filter((h) => h.isCorrect).length;
       item.innerHTML = `
         <div class="lb-left">
           <span class="lb-rank-badge">${idx + 1}</span>
@@ -924,7 +992,7 @@ function showFinalResult() {
         </div>
         <div class="lb-right">
           <div class="lb-total">${p.score} 分</div>
-          <div class="lb-delta plus">百分制 ${pPercent} 分</div>
+          <div class="lb-delta plus">答對 ${correctCount} / ${QUESTIONS.length} 題</div>
         </div>
       `;
       el.multiFinalList.appendChild(item);
@@ -935,8 +1003,9 @@ function showFinalResult() {
     el.multiFinalBoard.classList.add('hidden');
   }
 
+  const topCorrectCount = topPlayer.history.filter((h) => h.isCorrect).length;
   el.finalScoreNum.textContent = topPlayer.score;
-  el.finalPercentPill.textContent = `百分制：${percent} 分`;
+  el.finalPercentPill.textContent = `答對 ${topCorrectCount} / ${QUESTIONS.length} 題`;
   el.rankComment.textContent = rank.comment;
 
   // 錯題解析標籤切換（多人模式可切換看每位家人的錯題）
@@ -997,10 +1066,8 @@ function renderReviewReport() {
       ? '<span class="review-badge correct">✓ 答對</span>'
       : `<span class="review-badge wrong">${item.timedOut ? '⏰ 超時' : '✕ 迷思陷阱'}</span>`;
 
-    const doubleTag = item.isDouble ? '（★ 雙倍計分題）' : '';
-
     card.innerHTML = `
-      <div class="review-q-title">${statusBadge}${item.question}${doubleTag}</div>
+      <div class="review-q-title">${statusBadge}${item.question}</div>
       <div class="review-compare">
         ${item.isCorrect ? '' : `<div class="myth-choice"><strong>您選擇的迷思答案：</strong>${item.pickedText}</div>`}
         <div class="truth-choice"><strong>正確的衛教觀念：</strong>${item.correctText}</div>
@@ -1019,7 +1086,6 @@ el.modeSingleBtn.addEventListener('click', () => {
   state.mode = 'single';
   el.modeSingleBtn.classList.add('selected');
   el.modeMultiBtn.classList.remove('selected');
-  el.hudModeBadge.textContent = '單人挑戰模式';
 });
 
 el.modeMultiBtn.addEventListener('click', () => {
@@ -1027,7 +1093,6 @@ el.modeMultiBtn.addEventListener('click', () => {
   state.mode = 'multi';
   el.modeMultiBtn.classList.add('selected');
   el.modeSingleBtn.classList.remove('selected');
-  el.hudModeBadge.textContent = '家庭多人 PK 賽';
 });
 
 el.soundToggleBtn.addEventListener('click', () => {
@@ -1042,7 +1107,10 @@ el.soundToggleBtn.addEventListener('click', () => {
     if (el.screens.question.classList.contains('active') && !state.isAnswered) {
       playCountdownBgm();
     } else if (el.screens.result.classList.contains('active')) {
-      playPodiumBgm();
+      // 單人模式不播放頒獎音樂；多人模式不重複播放已結束的頒獎音樂
+      if (state.mode === 'multi' && !el.podiumAudio.ended && el.podiumAudio.currentTime < 30) {
+        el.podiumAudio.play().catch(() => {});
+      }
     } else {
       playLobbyBgm();
     }
@@ -1058,7 +1126,8 @@ el.startGameBtn.addEventListener('click', () => {
     state.players = createPlayers(['挑戰者']);
     state.currentQIndex = 0;
     state.currentTurnPlayerIdx = 0;
-    prepareQuestionOptions(QUESTIONS[0]);
+    initAnswerColorPlan();
+    prepareQuestionOptions(QUESTIONS[0], 0);
     showQuestionIntroThenStart();
   } else {
     renderPlayerInputs();
@@ -1100,7 +1169,8 @@ el.confirmMultiStartBtn.addEventListener('click', () => {
   state.players = createPlayers(state.playerNames);
   state.currentQIndex = 0;
   state.currentTurnPlayerIdx = 0;
-  prepareQuestionOptions(QUESTIONS[0]);
+  initAnswerColorPlan();
+  prepareQuestionOptions(QUESTIONS[0], 0);
   showHandoffScreen();
 });
 
@@ -1139,95 +1209,18 @@ el.playAgainBtn.addEventListener('click', () => {
   showScreen('lobby');
 });
 
-el.fbShareBtn.addEventListener('click', () => {
-  sfx.click();
-  const sortedPlayers = [...state.players].sort((a, b) => b.score - a.score);
-  const topPlayer = sortedPlayers[0];
-  const percent = Math.min(100, Math.round((topPlayer.score / MAX_POSSIBLE_SCORE) * 100));
-  const rank = getRankInfo(percent);
-
-  // 產生彩帶動畫
-  el.confettiLayer.innerHTML = '';
-  const confettiColors = ['#e21b3c', '#1368ce', '#d89e00', '#26890c', '#a855f7'];
-  for (let i = 0; i < 18; i++) {
-    const piece = document.createElement('span');
-    piece.className = 'confetti-piece';
-    piece.style.left = `${(i * 5.6) % 100}%`;
-    piece.style.background = confettiColors[i % confettiColors.length];
-    piece.style.animationDelay = `${(i * 0.16) % 2.2}s`;
-    el.confettiLayer.appendChild(piece);
-  }
-
-  // 多人模式：從第 3 名 → 第 2 名 → 第 1 名依序揭曉頒獎台
-  if (state.mode === 'multi') {
-    el.podiumStage.classList.remove('hidden');
-    el.podiumStatusHint.classList.remove('hidden');
-    el.resultDetailsWrap.classList.add('ceremony-wait');
-    el.podiumStage.innerHTML = '';
-
-    const order = [
-      { idx: 1, cls: 'p2', medal: '🥈', label: '第 2 名' },
-      { idx: 0, cls: 'p1', medal: '🥇', label: '第 1 名' },
-      { idx: 2, cls: 'p3', medal: '🥉', label: '第 3 名' }
-    ];
-    const colMap = {};
-    order.forEach((slot) => {
-      const p = sortedPlayers[slot.idx];
-      if (!p) return;
-      const col = document.createElement('div');
-      col.className = `podium-col ${slot.cls}`;
-      col.innerHTML = `
-        <div class="podium-rank-label">${slot.label}</div>
-        <div class="podium-name">${p.name}</div>
-        <div class="podium-pts">${p.score} 分</div>
-        <div class="podium-block">${slot.medal}</div>
-      `;
-      el.podiumStage.appendChild(col);
-      colMap[slot.idx] = { col, p, label: slot.label, medal: slot.medal };
-    });
-
-    // 依序從 3 -> 2 -> 1 揭曉
-    const revealSequence = [2, 1, 0].filter((i) => Boolean(colMap[i]));
-    el.podiumStatusHint.textContent = '🥁 頒獎典禮開始！準備揭曉前三名...';
-
-    revealSequence.forEach((rankIdx, stepIdx) => {
-      const delayMs = 500 + stepIdx * 1500;
-      setTimeout(() => {
-        if (!el.screens.result.classList.contains('active')) return;
-        const entry = colMap[rankIdx];
-        entry.col.classList.add('revealed');
-        el.podiumStatusHint.textContent = rankIdx === 0
-          ? `${entry.medal} ${entry.label}：【${entry.p.name}】（總冠軍！）`
-          : `${entry.medal} ${entry.label}：【${entry.p.name}】`;
-
-        if (rankIdx === 0) {
-          sfx.fanfare();
-          el.resultDetailsWrap.classList.remove('ceremony-wait');
-        } else {
-          playTone(rankIdx === 2 ? 523.25 : 659.25, 0.22, 'triangle', 0.16);
-        }
-      }, delayMs);
-    });
-  } else {
-    el.podiumStage.classList.add('hidden');
-    el.podiumStatusHint.classList.add('hidden');
-    el.resultDetailsWrap.classList.remove('ceremony-wait');
-    sfx.fanfare();
-  }
-
-  const shareText = `我在《月子生活迷思大破解：飲食進補篇》獲得 ${topPlayer.score} 分（百分制 ${percent} 分），榮獲「${rank.emoji} ${rank.title}」！你也來挑戰看看吧！`;
-  const shareUrl = window.location.href;
-
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(`${shareText} ${shareUrl}`).then(() => {
-      el.copyToast.classList.remove('hidden');
-      setTimeout(() => el.copyToast.classList.add('hidden'), 4000);
-    }).catch(() => {});
-  }
-
-  const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(shareText)}`;
-  window.open(fbUrl, '_blank', 'noopener,noreferrer,width=620,height=520');
-});
-
-// 初始設定
+// 初始設定與首次互動解鎖封面背景音樂
 updateSoundButtonUI();
+
+function unlockAudioOnFirstGesture() {
+  if (!state.audioUnlocked) {
+    state.audioUnlocked = true;
+    ensureAudioCtx();
+    if (state.soundEnabled && el.screens.lobby.classList.contains('active')) {
+      playLobbyBgm();
+    }
+  }
+}
+
+document.addEventListener('pointerdown', unlockAudioOnFirstGesture, { once: true });
+document.addEventListener('keydown', unlockAudioOnFirstGesture, { once: true });
