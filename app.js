@@ -296,22 +296,23 @@ function stopAllBgm() {
 }
 
 function safeSeekAndPlay(audioEl, startTime, volume) {
+  audioEl.muted = false;
   audioEl.volume = volume;
-  const doPlay = () => {
+  if (audioEl.readyState >= 1) {
     try {
       if (startTime > 0 && Math.abs(audioEl.currentTime - startTime) > 0.3) {
         audioEl.currentTime = startTime;
       }
     } catch (_) {}
-    return audioEl.play();
-  };
-
-  if (audioEl.readyState >= 1) {
-    doPlay().catch(() => {});
+    audioEl.play().catch(() => {});
   } else {
     const onReady = () => {
       audioEl.removeEventListener('loadedmetadata', onReady);
-      doPlay().catch(() => {});
+      try {
+        if (startTime > 0) {
+          audioEl.currentTime = startTime;
+        }
+      } catch (_) {}
     };
     audioEl.addEventListener('loadedmetadata', onReady);
     audioEl.play().catch(() => {});
@@ -1095,8 +1096,31 @@ el.modeMultiBtn.addEventListener('click', () => {
   el.modeSingleBtn.classList.remove('selected');
 });
 
-el.soundToggleBtn.addEventListener('click', () => {
+function primeAllAudioElements() {
+  if (state.audioUnlocked) return;
   state.audioUnlocked = true;
+  ensureAudioCtx();
+  const others = [el.countdownAudio, el.podiumAudio, el.incorrectAudio, el.gongAudio];
+  others.forEach((a) => {
+    if (!a) return;
+    a.muted = true;
+    const p = a.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        a.pause();
+        a.muted = false;
+      }).catch(() => {
+        a.muted = false;
+      });
+    } else {
+      a.pause();
+      a.muted = false;
+    }
+  });
+}
+
+el.soundToggleBtn.addEventListener('click', () => {
+  primeAllAudioElements();
   state.soundEnabled = !state.soundEnabled;
   updateSoundButtonUI();
 
@@ -1118,7 +1142,7 @@ el.soundToggleBtn.addEventListener('click', () => {
 });
 
 el.startGameBtn.addEventListener('click', () => {
-  state.audioUnlocked = true;
+  primeAllAudioElements();
   sfx.gong();
   playLobbyBgm();
 
@@ -1213,14 +1237,12 @@ el.playAgainBtn.addEventListener('click', () => {
 updateSoundButtonUI();
 
 function unlockAudioOnFirstGesture() {
-  if (!state.audioUnlocked) {
-    state.audioUnlocked = true;
-    ensureAudioCtx();
-    if (state.soundEnabled && el.screens.lobby.classList.contains('active')) {
-      playLobbyBgm();
-    }
+  primeAllAudioElements();
+  if (state.soundEnabled && el.screens.lobby.classList.contains('active')) {
+    playLobbyBgm();
   }
 }
 
-document.addEventListener('pointerdown', unlockAudioOnFirstGesture, { once: true });
+document.addEventListener('click', unlockAudioOnFirstGesture, { once: true });
+document.addEventListener('touchstart', unlockAudioOnFirstGesture, { once: true });
 document.addEventListener('keydown', unlockAudioOnFirstGesture, { once: true });
